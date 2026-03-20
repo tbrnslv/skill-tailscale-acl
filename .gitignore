@@ -1,0 +1,10 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Workspace (eval outputs are large)
+tailscale-acl-workspace/
+
+# OS
+.DS_Store

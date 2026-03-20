@@ -1,0 +1,103 @@
+{
+  "skill_name": "tailscale-acl",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I have a tailnet with engineering, sales, and ops teams. Engineering needs access to dev and staging, ops needs access to everything including prod, and sales only needs access to our CRM on port 443. Write me an ACL.",
+      "expected_output": "A complete ACL policy file with groups, acls, tagOwners, and tests. Should follow least privilege.",
+      "files": [],
+      "assertions": [
+        {"name": "has_groups", "type": "content_check", "description": "Defines groups for engineering, sales, and ops"},
+        {"name": "has_acl_rules", "type": "content_check", "description": "Contains ACL rules for each group"},
+        {"name": "sales_port_restricted", "type": "content_check", "description": "Sales dst limited to port 443 only (not wildcard)"},
+        {"name": "engineering_no_prod", "type": "content_check", "description": "Engineering cannot reach tag:prod"},
+        {"name": "has_tag_owners", "type": "content_check", "description": "All tags used in ACLs have tagOwners defined"},
+        {"name": "has_tests", "type": "content_check", "description": "Includes ACL tests section with accept and deny cases"}
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I'm setting up Tailscale from scratch for a 20-person startup. We have backend engineers, frontend engineers, a data team, and management. We run services on AWS with dev and prod environments. What's the best ACL configuration to start with?",
+      "expected_output": "A complete zero-to-one ACL config with groups, env tags, SSH rules, tests, and design explanation.",
+      "files": [],
+      "assertions": [
+        {"name": "has_groups", "type": "content_check", "description": "Defines groups for backend, frontend, data, and management"},
+        {"name": "has_env_tags", "type": "content_check", "description": "Uses dev/prod environment tags"},
+        {"name": "has_tag_owners", "type": "content_check", "description": "All tags have owners defined"},
+        {"name": "has_ssh_rules", "type": "content_check", "description": "Includes SSH configuration"},
+        {"name": "has_tests", "type": "content_check", "description": "Includes tests section"},
+        {"name": "has_explanation", "type": "content_check", "description": "Explains design choices and reasoning"}
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "What are the best security practices for Tailscale ACLs? Give me a hardened baseline config I can build on.",
+      "expected_output": "A security-focused ACL with least-privilege, SSH hardening, posture checks, deny tests, and explanations.",
+      "files": [],
+      "assertions": [
+        {"name": "no_wildcard_rules", "type": "content_check", "description": "No src:* or dst:*:* in ACL rules"},
+        {"name": "has_ssh_hardening", "type": "content_check", "description": "Uses action:check for sensitive SSH targets"},
+        {"name": "has_deny_tests", "type": "content_check", "description": "Tests include deny assertions for segmentation"},
+        {"name": "has_specific_ports", "type": "content_check", "description": "Avoids wildcard port access where possible"},
+        {"name": "tight_tag_ownership", "type": "content_check", "description": "tagOwners use admin/specific groups, not autogroup:member"},
+        {"name": "has_explanation", "type": "content_check", "description": "Explains why each security practice matters"}
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Can you audit this ACL for security issues?\n\n```json\n{\n  \"acls\": [\n    {\n      \"action\": \"accept\",\n      \"src\": [\"*\"],\n      \"dst\": [\"*:*\"]\n    },\n    {\n      \"action\": \"accept\",\n      \"src\": [\"group:dev\"],\n      \"dst\": [\"tag:dev:*\"]\n    }\n  ],\n  \"groups\": {\n    \"group:dev\": [\"alice@example.com\", \"bob@example.com\"]\n  },\n  \"tagOwners\": {\n    \"tag:dev\": [\"autogroup:member\"]\n  },\n  \"ssh\": [\n    {\n      \"action\": \"accept\",\n      \"src\": [\"*\"],\n      \"dst\": [\"*\"],\n      \"users\": [\"root\"]\n    }\n  ]\n}\n```",
+      "expected_output": "Structured audit identifying wildcard rule, redundant ACL, SSH root, loose tag ownership, missing tests.",
+      "files": [],
+      "assertions": [
+        {"name": "identifies_wildcard_rule", "type": "content_check", "description": "Flags the src:* dst:*:* allow-all rule as critical"},
+        {"name": "identifies_redundant_rules", "type": "content_check", "description": "Notes second ACL is redundant due to wildcard"},
+        {"name": "identifies_ssh_root", "type": "content_check", "description": "Flags universal root SSH access as critical"},
+        {"name": "identifies_loose_tag_ownership", "type": "content_check", "description": "Flags autogroup:member as overly permissive tag owner"},
+        {"name": "identifies_missing_tests", "type": "content_check", "description": "Notes absence of tests section"},
+        {"name": "has_severity_levels", "type": "content_check", "description": "Categorizes findings by severity (critical/warning/info)"},
+        {"name": "has_remediation", "type": "content_check", "description": "Provides specific fix recommendations for each issue"}
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Explain what this ACL does — who can access what, and are there any gaps?\n\n```json\n{\n  \"groups\": {\n    \"group:engineering\": [\"alice@example.com\", \"bob@example.com\"],\n    \"group:finance\": [\"carol@example.com\"],\n    \"group:ops\": [\"dave@example.com\"]\n  },\n  \"acls\": [\n    {\n      \"action\": \"accept\",\n      \"src\": [\"group:engineering\"],\n      \"dst\": [\"tag:dev:*\", \"tag:staging:22,80,443\"]\n    },\n    {\n      \"action\": \"accept\",\n      \"src\": [\"group:ops\"],\n      \"dst\": [\"tag:dev:*\", \"tag:staging:*\", \"tag:prod:*\"]\n    },\n    {\n      \"action\": \"accept\",\n      \"src\": [\"group:finance\"],\n      \"dst\": [\"tag:finance-app:443\"]\n    },\n    {\n      \"action\": \"accept\",\n      \"src\": [\"autogroup:member\"],\n      \"dst\": [\"tag:monitoring:80,443\"]\n    }\n  ],\n  \"tagOwners\": {\n    \"tag:dev\": [\"group:engineering\"],\n    \"tag:staging\": [\"group:ops\"],\n    \"tag:prod\": [\"group:ops\"],\n    \"tag:finance-app\": [\"autogroup:admin\"],\n    \"tag:monitoring\": [\"group:ops\"]\n  },\n  \"ssh\": [\n    {\n      \"action\": \"accept\",\n      \"src\": [\"group:ops\"],\n      \"dst\": [\"tag:prod\"],\n      \"users\": [\"root\", \"autogroup:nonroot\"]\n    }\n  ],\n  \"tests\": [\n    {\n      \"src\": \"alice@example.com\",\n      \"accept\": [\"tag:dev:80\"],\n      \"deny\": [\"tag:prod:80\"]\n    }\n  ]\n}\n```",
+      "expected_output": "Plain-English explanation of each rule, identification of gaps (tag ownership risk, SSH without check, low test coverage, no sshTests).",
+      "files": [],
+      "assertions": [
+        {"name": "explains_each_rule", "type": "content_check", "description": "Walks through each ACL rule in plain language"},
+        {"name": "identifies_tag_owner_risk", "type": "content_check", "description": "Flags engineering owning tag:dev as potential self-grant risk"},
+        {"name": "identifies_ssh_no_check", "type": "content_check", "description": "Notes SSH uses accept not check for prod"},
+        {"name": "identifies_low_test_coverage", "type": "content_check", "description": "Flags that only 1 test exists"},
+        {"name": "identifies_missing_ssh_tests", "type": "content_check", "description": "Notes no sshTests section"},
+        {"name": "suggests_improvements", "type": "content_check", "description": "Provides actionable improvement recommendations"}
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "I need to add SSH rules so ops can SSH into prod servers with re-auth, and devs can SSH into dev servers as non-root only. Also add the matching sshTests.",
+      "expected_output": "SSH rules with check action for ops/prod, accept for devs/dev nonroot. Matching sshTests with deny cases.",
+      "files": [],
+      "assertions": [
+        {"name": "ops_prod_check", "type": "content_check", "description": "SSH rule for ops/prod uses action:check for re-auth"},
+        {"name": "devs_dev_nonroot", "type": "content_check", "description": "SSH rule for devs/dev restricts to autogroup:nonroot only"},
+        {"name": "has_ssh_tests", "type": "content_check", "description": "Includes sshTests section"},
+        {"name": "tests_deny_cases", "type": "content_check", "description": "sshTests include deny assertions (e.g., devs denied root on prod)"}
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "We just added a data team that needs access to our PostgreSQL servers on port 5432 and our Metabase dashboard on port 3000. They also need SSH access to the data servers as non-root. How do I update my ACL?",
+      "expected_output": "Updated ACL with new group:data, data tags, port-specific rules (5432, 3000), SSH rule, and tests.",
+      "files": [],
+      "assertions": [
+        {"name": "adds_data_group", "type": "content_check", "description": "New group:data (or similar) defined with placeholder members"},
+        {"name": "adds_data_tags", "type": "content_check", "description": "New tag(s) for data infrastructure (postgres/metabase/data)"},
+        {"name": "port_5432_rule", "type": "content_check", "description": "ACL rule includes port 5432 for PostgreSQL access"},
+        {"name": "port_3000_rule", "type": "content_check", "description": "ACL rule includes port 3000 for Metabase access"},
+        {"name": "adds_ssh_rule", "type": "content_check", "description": "SSH rule for data team with nonroot restriction"},
+        {"name": "preserves_existing", "type": "content_check", "description": "Existing engineering and ops rules still present"},
+        {"name": "has_tests", "type": "content_check", "description": "Includes tests for new data team rules"}
+      ]
+    }
+  ]
+}
